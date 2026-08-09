@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum ArticleStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model User {
+  id        String      @id @default(uuid())
+  login     String   @unique
+  password  String
+  role      Role     @default(VIEWER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // User -> Articles (one-to-many). Deleting a User sets authorId to null
+  // on their articles (article stays, just becomes "unauthored").
+  articles Article[]
+
+  // User -> Comments (one-to-many). Deleting a User deletes their comments.
+  comments Comment[]
+}
+
+model Category {
+  id          String     @id @default(uuid())
+  name        String
+  description String?
+
+  // Deleting a Category sets categoryId to null on its articles
+  // (article stays, just becomes "uncategorized").
+  articles Article[]
+}
+
+model Article {
+  id        String           @id @default(uuid())
+  title     String
+  content   String
+  status    ArticleStatus @default(DRAFT)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  // Nullable because deleting the User should SetNull here, not fail/cascade.
+  authorId String?
+  author   User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  // Nullable because deleting the Category should SetNull here.
+  categoryId String?
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  // Deleting an Article deletes its comments.
+  comments Comment[]
+
+  // Implicit many-to-many join table, managed entirely by Prisma.
+  // Deleting either an Article or a Tag automatically removes the
+  // join-table row connecting them — no onDelete config needed or allowed
+  // on implicit m:n relations.
+  tags Tag[]
+}
+
+model Comment {
+  id        String      @id @default(uuid())
+  content   String
+  createdAt DateTime @default(now())
+
+  // Required (not nullable) — when the User is deleted, these rows
+  // are deleted too (Cascade), so there's no "orphaned" state to represent.
+  authorId String
+  author   User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  // Required — when the Article is deleted, its comments are deleted too.
+  articleId String
+  article   Article @relation(fields: [articleId], references: [id], onDelete: Cascade)
+}
+
+model Tag {
+  id   String    @id @default(uuid())
+  name String @unique
+
+  articles Article[]
+}

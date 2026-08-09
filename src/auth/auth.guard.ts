@@ -17,7 +17,7 @@ export class AuthGuard implements CanActivate {
     const userId = request.headers['x-user-id'];
 
     if (typeof userId !== 'string') {
-      throw new UnauthorizedException('Missing X-User-Id header');
+      throw new UnauthorizedException('ERROR TRY AGAi');
     }
 
     const user = this.users.getUser(userId);

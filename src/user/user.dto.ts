@@ -8,7 +8,7 @@ import { UserRole } from './user.interfaces';
 
 export class CreateUserDto {
   @IsString()
-  @Length(5, 20, { message: 'Login must be between 5 and 20 characters' })
+  @Length(1, 20, { message: 'Login must be between 5 and 20 characters' })
   login!: string;
 
   @IsString()

@@ -20,7 +20,7 @@ export class UserService {
     private readonly commentService: CommentService,
   ) {}
 
-  async createUser(dto: CreateUserDto): Promise<User> {
+  async createUser(dto: CreateUserDto): Promise<UserForClient> {
     const existingUser = this.userRepository.findByLogin(dto.login);
 
     if (existingUser) {
@@ -30,7 +30,7 @@ export class UserService {
     const now = Date.now();
 
     const hashedPassword = await bcrypt.hash(dto.password, 10);
-    const user: User = {
+    const createUser: User = {
       id: randomUUID(),
       login: dto.login,
       password: hashedPassword,
@@ -38,8 +38,9 @@ export class UserService {
       createdAt: now,
       updatedAt: now,
     };
-
-    return this.userRepository.create(user);
+    const user = this.userRepository.create(createUser);
+    const{ password, ...result } = user;
+    return result;
   }
 
   getUser(id: string): UserForClient | undefined {
