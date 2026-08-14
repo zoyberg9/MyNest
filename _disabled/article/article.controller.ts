@@ -1,20 +1,19 @@
 import {
-    Body,
-    Controller,
-    Delete,
-    Get,
-    HttpCode,
-    Param,
-    ParseUUIDPipe,
-    Patch,
-    Post,
-    Req,
-    UseGuards,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
 } from '@nestjs/common';
 import { AuthGuard, OwnerGuard } from '../auth/auth.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
-import { UserRole } from '../user/user.interfaces';
 import { ArticleApplication } from './article.application';
 import { CreateArticleDto, UpdateArticleDto } from './article.dto';
 import { ArticleService } from './article.service';
@@ -29,8 +28,9 @@ export class ArticleController {
   @Post()
   @UseGuards(AuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN, UserRole.EDITOR)
-  create(@Req() req, @Body() dto: CreateArticleDto) {
-    return this.service.createArticle(req.user.id, dto);
+  create(@Req () req, @Body() dto: CreateArticleDto) {
+    const { id } = req.user;
+    return this.service.createArticle(dto);
   }
 
   @Get(':id')

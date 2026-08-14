@@ -1,64 +1,102 @@
 import {
-  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { randomUUID } from 'crypto';
-import { ArticleService } from '../article/article.service';
-import { CommentService } from '../comment/comment.service';
-import { CreateUserDto, UpdatePasswordDto } from './user.dto';
-import { User, UserForClient, UserRole } from './user.interfaces';
-import { UserRepository } from './user.repository';
+import { Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { createHash } from 'crypto';
+import { CreateUserDto, UpdatePasswordDto } from './user.dto';
+import {
+  UserForClient,
+  UserForPasswordValidation,
+  UserForRefreshToken,
+} from './user.interfaces';
+import { UserRepository } from './user.repository';
 
 @Injectable()
 export class UserService {
-  constructor(
-    private readonly userRepository: UserRepository,
-    private readonly articleService: ArticleService,
-    private readonly commentService: CommentService,
-  ) {}
+  constructor(private readonly userRepository: UserRepository) {}
 
-  async createUser(dto: CreateUserDto): Promise<UserForClient> {
-    const existingUser = this.userRepository.findByLogin(dto.login);
+  async createUser(dto: CreateUserDto) {
+    const existingUser = await this.userRepository.existsByLogin(dto.login);
 
     if (existingUser) {
-      throw new ConflictException('Login already exists');
+      throw new ForbiddenException('Login already exists');
     }
-
-    const now = Date.now();
-
     const hashedPassword = await bcrypt.hash(dto.password, 10);
-    const createUser: User = {
-      id: randomUUID(),
-      login: dto.login,
+    const createUser = {
+      ...dto,
       password: hashedPassword,
-      role: dto.role ?? UserRole.VIEWER,
-      createdAt: now,
-      updatedAt: now,
     };
-    const user = this.userRepository.create(createUser);
-    const{ password, ...result } = user;
-    return result;
+
+    this.userRepository.create(createUser);
   }
 
-  getUser(id: string): UserForClient | undefined {
-    const user = this.userRepository.findById(id);
+  async addRefreshTokenToDb(userId: string, refreshToken: string | null) {
+    const hash = refreshToken
+      ? createHash('sha256').update(refreshToken).digest('hex')
+      : null;
+    await this.userRepository.addRefreshToken(userId, hash);
+  }
+
+  async rotateRefreshTokenForAuth(
+    userId: string,
+    oldHash: string,
+    newToken: string,
+  ): Promise<boolean> {
+    const newHash = createHash('sha256').update(newToken).digest('hex'); // 64 chars, well under 72 bytes
+
+    return this.userRepository.rotateRefreshToken(userId, oldHash, newHash);
+  }
+
+  async getUser(id: string): Promise<UserForClient | undefined> {
+    const user = await this.userRepository.findUserById(id);
 
     if (!user) {
       throw new NotFoundException();
     }
-    const { password, ...result } = user;
+    const { password, hashedRefreshToken, ...result } = user;
     return result;
   }
 
-  getAllUsers(): User[] {
+  async getAllUsers(): Promise<UserForClient[]> {
     return this.userRepository.findAll();
   }
 
-  async updatePassword(id: string, dto: UpdatePasswordDto): Promise<User> {
-    const user = this.userRepository.findById(id);
+  async getUserForPasswordValidation(
+    login: string,
+  ): Promise<UserForPasswordValidation | null> {
+    return this.userRepository.findPasswordByLogin(login);
+  }
+
+  async getUserForRefreshToken(
+    id: string,
+  ): Promise<UserForRefreshToken | null> {
+    return this.userRepository.findHashedRefreshTokenById(id);
+  }
+
+  async getRoleForAuth(id: string): Promise<Role | null> {
+    return this.userRepository.findRoleById(id);
+  }
+
+  async userExists(id: string): Promise<boolean> {
+    return this.userRepository.existsById(id);
+  }
+
+  async getAccessTokenVersionForAuth(userId: string): Promise<number | null> {
+    return this.userRepository.getAccessTokenVersion(userId);
+  }
+
+  async revokeAccessTokensAfterLogout(userId: string): Promise<void> {
+    return this.userRepository.revokeAccessTokens(userId);
+  }
+
+  async updatePassword(
+    userId: string,
+    dto: UpdatePasswordDto,
+  ): Promise<UserForClient> {
+    const user = await this.userRepository.findPasswordById(userId);
 
     if (!user) {
       throw new NotFoundException();
@@ -72,18 +110,15 @@ export class UserService {
 
     const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
 
-    return this.userRepository.updatePassword(user, hashedPassword);
+    return this.userRepository.updatePassword(userId, hashedPassword);
   }
 
-  deleteUser(id: string): void {
-    const user = this.userRepository.findById(id);
+  async deleteUser(id: string): Promise<void> {
+    const user = await this.userRepository.existsById(id);
 
     if (!user) {
       throw new NotFoundException();
     }
-
-    this.articleService.nullifyAuthor(id);
-    this.commentService.deleteAuthorsComments(id);
 
     this.userRepository.delete(id);
   }

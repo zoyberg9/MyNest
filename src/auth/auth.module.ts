@@ -1,20 +1,31 @@
-import { Module, forwardRef } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { UserModule } from '../user/user.module';
-import { AuthGuard } from './auth.guard'
-import { OwnerGuard } from './auth.guard';
+import { AuthController } from './auth.controller';
+import { AuthService } from './auth.service';
+import { JwtTokenModule } from './jwt/jwt.module';
+import { OwnerGuard } from './owner.guard';
 import { RolesGuard } from './roles.guard';
 
 @Module({
-  imports: [UserModule],
-  providers: [
-    AuthGuard,
-    OwnerGuard,
-    RolesGuard,
+  imports: [
+    JwtTokenModule,
+    UserModule,
   ],
-  exports: [
-    AuthGuard,
-    OwnerGuard,
+
+  controllers: [
+    AuthController,
+  ],
+
+  providers: [
+    AuthService,
     RolesGuard,
+    OwnerGuard,
+  ],
+
+  exports: [
+    AuthService,
+    RolesGuard,
+    OwnerGuard,
   ],
 })
 export class AuthModule {}

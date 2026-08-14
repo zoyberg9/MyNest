@@ -1,30 +1,17 @@
-import {
-    Injectable,
-    NotFoundException
-} from '@nestjs/common';
-import { randomUUID } from 'crypto';
-import { CommentService } from '../comment/comment.service';
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { Article } from '@prisma/client';
 import { CreateArticleDto } from './article.dto';
-import { Article, ArticleUpdate } from './article.interfaces';
+import { ArticleUpdate } from './article.interfaces';
 import { ArticleRepository } from './article.repository';
 
 @Injectable()
 export class ArticleService {
-  constructor(
-    private readonly articleRepository: ArticleRepository
-  ) {}
-  createArticle(authorId: string, articleData: CreateArticleDto): Article {
-    const article: Article = {
-      id: randomUUID(),
-      title: articleData.title,
-      content: articleData.content,
-      status: 'published',
-      authorId,
-      categoryName: articleData.categoryName,
-      createdAt: Date.now(),
-      updatedAt: Date.now(),
-    };
-    return this.articleRepository.create(article);
+  constructor(private readonly articleRepository: ArticleRepository) {}
+  async createArticle(
+    authorId: string,
+    dto: CreateArticleDto,
+  ): Promise<Article> {
+    return this.articleRepository.create(authorId, dto);
   }
   getArticle(id: string) {
     const article = this.articleRepository.findById(id);
@@ -37,9 +24,13 @@ export class ArticleService {
     return this.articleRepository.findAll();
   }
 
-  updateArticle(id: string, update: ArticleUpdate) {
-    const article = this.articleRepository.findById(id);
+  async updateArticle(authorId: string, id: string, update: ArticleUpdate): Promise<Article | null> {
+    const article = await this.articleRepository.findById(id);
     if (!article) {
+      throw new NotFoundException();
+    }
+    const isAuthor = article.authorId === authorId;
+    if (!isAuthor) {
       throw new NotFoundException();
     }
     this.articleRepository.update(article, update);
@@ -49,9 +40,9 @@ export class ArticleService {
   deleteArticle(id: string): void {
     const article = this.articleRepository.findById(id);
 
-  if (!article) {
-    throw new NotFoundException();
-  }
+    if (!article) {
+      throw new NotFoundException();
+    }
     this.articleRepository.delete(id);
   }
 

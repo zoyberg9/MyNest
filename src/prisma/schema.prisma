@@ -19,12 +19,14 @@ enum ArticleStatus {
 }
 
 model User {
-  id        String      @id @default(uuid())
-  login     String   @unique
-  password  String
-  role      Role     @default(VIEWER)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                 String   @id @default(uuid())
+  login              String   @unique
+  password           String
+  role               Role     @default(VIEWER)
+  createdAt          DateTime @default(now())
+  hashedRefreshToken String?
+  accessTokenVersion Int    @default(0)
+  updatedAt          DateTime @updatedAt
 
   // User -> Articles (one-to-many). Deleting a User sets authorId to null
   // on their articles (article stays, just becomes "unauthored").
@@ -35,7 +37,7 @@ model User {
 }
 
 model Category {
-  id          String     @id @default(uuid())
+  id          String  @id @default(uuid())
   name        String
   description String?
 
@@ -45,7 +47,7 @@ model Category {
 }
 
 model Article {
-  id        String           @id @default(uuid())
+  id        String        @id @default(uuid())
   title     String
   content   String
   status    ArticleStatus @default(DRAFT)
@@ -54,7 +56,7 @@ model Article {
 
   // Nullable because deleting the User should SetNull here, not fail/cascade.
   authorId String?
-  author   User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  author   User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
 
   // Nullable because deleting the Category should SetNull here.
   categoryId String?
@@ -71,14 +73,14 @@ model Article {
 }
 
 model Comment {
-  id        String      @id @default(uuid())
+  id        String   @id @default(uuid())
   content   String
   createdAt DateTime @default(now())
 
   // Required (not nullable) — when the User is deleted, these rows
   // are deleted too (Cascade), so there's no "orphaned" state to represent.
   authorId String
-  author   User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   // Required — when the Article is deleted, its comments are deleted too.
   articleId String
@@ -86,7 +88,7 @@ model Comment {
 }
 
 model Tag {
-  id   String    @id @default(uuid())
+  id   String @id @default(uuid())
   name String @unique
 
   articles Article[]

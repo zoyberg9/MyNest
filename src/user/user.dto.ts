@@ -4,7 +4,7 @@ import {
     IsString,
     Length
 } from 'class-validator';
-import { UserRole } from './user.interfaces';
+import { Role } from '@prisma/client';
 
 export class CreateUserDto {
   @IsString()
@@ -16,8 +16,8 @@ export class CreateUserDto {
   password!: string;
 
   @IsOptional()
-  @IsEnum(UserRole)
-  role?: UserRole;
+  @IsEnum(Role)
+  role?: Role;
 }
 
 export class UpdatePasswordDto {

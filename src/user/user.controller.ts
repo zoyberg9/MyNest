@@ -7,52 +7,55 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
-  Put,
+  Patch,
   UseGuards,
+  Req,
+  Put,
+  UnauthorizedException,
 } from '@nestjs/common';
-import { AuthGuard, OwnerGuard } from '../auth/auth.guard';
+import { JwtAuthGuard } from '../auth/jwt/jwt.guard';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
-import { UserRole } from './user.interfaces';
 import { CreateUserDto, UpdatePasswordDto } from './user.dto';
 import { UserService } from './user.service';
+import { Role } from '@prisma/client';
+import { OwnerGuard } from 'src/auth/owner.guard';
 
 @Controller('user')
 export class UserController {
-  constructor(private readonly service: UserService) {}
+  constructor(private readonly userService: UserService) {}
 
   @Post()
   create(@Body() dto: CreateUserDto) {
-    return this.service.createUser(dto);
+    return this.userService.createUser(dto);
   }
 
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
   @Get()
-  @UseGuards(AuthGuard)
-  getAll() {
-    return this.service.getAllUsers();
+  async getAll() {
+    return this.userService.getAllUsers();
   }
 
+  @UseGuards(JwtAuthGuard)
   @Get(':id')
-  @UseGuards(AuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
   get(@Param('id', ParseUUIDPipe) id: string) {
-    return this.service.getUser(id);
+    return this.userService.getUser(id);
   }
 
-  @Put(':id')
-  @UseGuards(AuthGuard, OwnerGuard)
+  @UseGuards(JwtAuthGuard, OwnerGuard)
+  @Patch(':id')
   updatePassword(
-    @Param('id', ParseUUIDPipe) id: string,
+    @Param('id', ParseUUIDPipe) userId: string,
     @Body() dto: UpdatePasswordDto,
   ) {
-    return this.service.updatePassword(id, dto);
+    return this.userService.updatePassword(userId, dto);
   }
-
-  @Delete(':id')
-  @UseGuards(AuthGuard, RolesGuard)
-  @Roles(UserRole.ADMIN)
+  
+  @UseGuards(JwtAuthGuard, OwnerGuard)
   @HttpCode(204)
-  delete(@Param('id', ParseUUIDPipe) id: string): void {
-    this.service.deleteUser(id);
+  @Delete(':id')
+  async delete(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
+    await this.userService.deleteUser(id);
   }
 }

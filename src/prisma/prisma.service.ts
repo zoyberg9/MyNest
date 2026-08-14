@@ -1,21 +1,33 @@
-import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import {
+  Injectable,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
-
-// Prisma 7 removed its built-in connection engine — PrismaClient now
-// requires an explicit "adapter" that does the actual talking to Postgres.
-// This is the runtime equivalent of what prisma.config.ts does for the CLI.
-const adapter = new PrismaPg({
-  connectionString: process.env.DATABASE_URL,
-});
+import pg from 'pg';
 
 @Injectable()
 export class PrismaService
   extends PrismaClient
   implements OnModuleInit, OnModuleDestroy
 {
-  constructor() {
+  private readonly pool: pg.Pool;
+
+  constructor(private readonly configService: ConfigService) {
+    const connectionString =
+      configService.getOrThrow<string>('DATABASE_URL');
+
+    const pool = new pg.Pool({
+      connectionString,
+    });
+
+    const adapter = new PrismaPg(pool);
+
     super({ adapter });
+
+    this.pool = pool;
   }
 
   async onModuleInit() {
@@ -24,5 +36,6 @@ export class PrismaService
 
   async onModuleDestroy() {
     await this.$disconnect();
+    await this.pool.end();
   }
 }

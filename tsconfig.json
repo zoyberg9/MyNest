@@ -25,5 +25,11 @@
       "node",
       "jest"
     ]
-  }
+     
+  },"include": [
+    "src/main.ts",
+    "src/app.module.ts",
+    "src/auth/**/*.ts",
+    "src/user/**/*.ts"
+  ]
 }
